@@ -1,7 +1,8 @@
 # CashFlow
 
 App per telefono Android per inserire, consultare e modificare i movimenti del foglio Google
-"CashFlow" (foglio `DB`) e vedere pivot e grafici (foglio `Charts`).
+"CashFlow" (foglio `DB`) e vedere riepiloghi mensili e grafici (foglio `Charts`).
+Il foglio Google e l'xlsx scaricato da Google sono identici anche in Excel.
 
 ## Come è fatta
 
@@ -26,7 +27,8 @@ Telefono (app installata)
 | `index.html` | Guscio: carica la web app in un iframe. **Contiene l'URL `/exec`** | sì |
 | `manifest.webmanifest` | Nome, icone e modalità a schermo intero dell'app installata | sì |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Icone | sì |
-| `apps-script/Code.gs` | Backend: lettura/scrittura sul foglio, export Charts, controllo codice | sì, ma inerte |
+| `apps-script/Code.gs` | Backend dell'app + funzioni di manutenzione (file `CashFlowApp` in Apps Script) | sì, ma inerte |
+| `apps-script/Codice.gs` | `onEdit`: data automatica (senza orario) quando scrivi un importo da PC | sì, ma inerte |
 | `apps-script/Index.html` | Interfaccia: schede Nuovo / DB / Charts | sì, ma inerte |
 | `README.md` | Questo file | no |
 
@@ -49,7 +51,9 @@ di sblocco.
 
 1. Apri il foglio CashFlow → **Estensioni → Apps Script**.
 2. **+ → Script**, nome `CashFlowApp`: incolla `apps-script/Code.gs`.
-   Non toccare lo script già presente che autocompila la data.
+   Lo script `Codice.gs` (data automatica) deve contenere **solo** `apps-script/Codice.gs`.
+   Tutti i file di un progetto condividono le stesse variabili: incollare `Code.gs` in due file
+   dà l'errore `Identifier 'CF' has already been declared`.
 3. **+ → HTML**, nome esattamente `Index`: incolla `apps-script/Index.html`.
 4. Nel menu a tendina delle funzioni scegli **`setupAccessCode`** → **Esegui** → autorizza.
    Nel "Log di esecuzione" compare il codice di accesso (`xxxx-xxxx-xxxx-xxxx-xxxx`): annotalo
@@ -89,34 +93,50 @@ il nome o le icone. Se cambi nome o icone, disinstalla e reinstalla l'app sul te
 
 ---
 
-## Passaggio al foglio 2027
+## Passaggio al nuovo anno (es. 2027)
 
 Lo script è legato al singolo foglio. Con "Crea una copia" il codice viene copiato nel nuovo
-file, ma **il deployment e il codice di accesso no**: il nuovo foglio ha un URL `/exec` diverso.
+file, ma **il deployment no**: il nuovo foglio avrà un URL `/exec` e un codice di accesso nuovi.
 L'app sul telefono non va reinstallata.
 
-1. **Crea il foglio 2027** con File → Crea una copia del 2026 e preparalo come ogni anno
-   (svuota i movimenti, aggiorna le date delle righe segnaposto: vedi il foglio `readme`).
-2. **Controlla la struttura** del nuovo foglio:
-   - i fogli si chiamano ancora `DB`, `Charts`, `readme`;
-   - le categorie sono in `readme!A1:A…`, senza celle vuote in mezzo, con i separatori
-     `-- Uscite --` / `-- Entrate --`;
-   - la prima riga dei movimenti reali è ancora la **242** (20 categorie × 12 segnaposto + intestazione).
-     Se hai aggiunto o tolto categorie, aggiorna **sia** la formula ID in `DB!A2` **sia**
-     `CF.FIRST_ROW` in `Code.gs`: devono coincidere.
-3. **Apps Script del foglio 2027** (Estensioni → Apps Script): verifica che ci siano
-   `CashFlowApp` e `Index`. Se mancano, incollali dal repo.
-4. Esegui **`setupAccessCode`**, autorizza, annota il **nuovo codice**.
-5. **Esegui il deployment → Nuovo deployment → App web** (Me / Chiunque) → copia il nuovo `/exec`.
-6. Nel repo, in `index.html` (radice), sostituisci l'URL dell'iframe con quello nuovo → commit.
-7. Dopo 1–2 minuti, sul telefono chiudi e riapri l'app: chiede il codice → inserisci quello nuovo.
-   Se vedi ancora i dati 2026, è la cache: chiudi del tutto l'app e riapri.
-8. **Chiudi il 2026**: nel foglio 2026 → Apps Script → Gestisci deployment → **Archivia**.
-   Da quel momento il vecchio URL non risponde più.
-9. Verifica con la checklist qui sotto.
+### Fase 1 – preparazione (qualsiasi giorno prima del 1° gennaio, da PC)
 
-Per consultare ancora il 2026 dal telefono dopo il passaggio, salta il punto 8 e tieni da parte
-il vecchio URL e il vecchio codice.
+1. Apri il foglio dell'anno in corso → **File → Crea una copia**.
+   Nome: **`CashFlow_2027`** (l'anno nel nome è obbligatorio). Spunta le stesse opzioni di
+   condivisione se te le chiede.
+2. Apri la copia → **Estensioni → Apps Script**. Controlla che ci siano:
+   - `Codice.gs` con **solo** `onEdit` (da `apps-script/Codice.gs`);
+   - `CashFlowApp.gs` (da `apps-script/Code.gs`, versione con `prepareNewYear`);
+   - `Index.html` (da `apps-script/Index.html`).
+3. Menu funzioni → **`prepareNewYear`** → **Esegui** → autorizza (la copia chiede di nuovo i permessi).
+   Il log deve finire con "Foglio pronto per il 2027" e mostrare il **nuovo codice di accesso**:
+   annotalo. La funzione si rifiuta di partire se il foglio è già quello dell'anno indicato nel nome,
+   così non svuoti per errore il foglio in uso.
+4. Controlla la copia: DB senza movimenti (restano le righe segnaposto 2–241, ora con date 2027),
+   `Charts!B2` = 2027, Charts tutto a zero, nessun `#ERROR!`.
+5. **Esegui il deployment → Nuovo deployment → App web** (Esegui come: Me / Chi ha accesso: **Chiunque**)
+   → copia l'URL `/exec` e conservalo (non ancora su GitHub).
+6. Prova dal browser del PC: apri l'URL `/exec`, inserisci il nuovo codice, salva un movimento di
+   prova, verificalo in DB e Charts, poi eliminalo.
+
+Fino al 31 dicembre l'app continua a scrivere nel foglio dell'anno in corso.
+
+### Fase 2 – il 1° gennaio
+
+1. Su GitHub, in `index.html` (radice), sostituisci l'URL dell'iframe con il nuovo `/exec` → commit.
+2. Dopo 1–2 minuti, sul telefono chiudi del tutto l'app e riaprila: chiede il codice → inserisci
+   quello nuovo. Se vedi ancora il vecchio anno, è la cache: chiudi e riapri di nuovo.
+3. Inserisci un movimento di prova e verifica che compaia nel foglio 2027, poi eliminalo.
+4. Se il 1° gennaio, prima del cambio, hai inserito spese dall'app, sono finite nel foglio vecchio:
+   spostale a mano (taglia dal DB vecchio, incolla nel DB nuovo nella prima riga libera).
+5. Facoltativo: nel foglio vecchio → Gestisci deployment → **Archivia**, se non ti serve più
+   consultarlo dal telefono. Il foglio vecchio resta comunque consultabile da Drive.
+
+### Se cambi categorie
+
+Le righe di Charts sono fisse per **6 entrate e 14 uscite**. Se aggiungi o togli categorie vanno
+adattati a mano: le righe segnaposto e la formula ID in `DB!A2`, `CF.FIRST_ROW` in `Code.gs`
+(devono coincidere) e il layout di Charts.
 
 ---
 
@@ -124,10 +144,13 @@ il vecchio URL e il vecchio codice.
 
 1. Inserisci un movimento di prova da 0,01 € → messaggio "OK", form svuotato.
 2. Scheda **DB**: il movimento è in cima; sul foglio è nella prima riga libera, con ID valorizzato.
-3. Scheda **Charts**: pivot adattata allo schermo, zoom con pizzico e pulsanti, totali aggiornati;
+3. Scheda **Charts**: tabella adattata allo schermo, zoom con pizzico e pulsanti, totali aggiornati;
    poi i grafici "Entrate-Uscite-Netto" e "Uscite per categoria".
 4. Tocca il movimento di prova → **Elimina → Conferma eliminazione**.
 5. Importo non valido (`abc`, `0`) → messaggio "KO", campi non svuotati.
+6. Da PC scrivi un importo in una riga vuota del DB → compare la data di oggi, **senza orario**.
+7. Scarica l'xlsx (File → Scarica → Microsoft Excel) e aprilo in Excel: nessun errore e
+   Charts uguale a Google.
 
 ---
 
@@ -147,8 +170,10 @@ il vecchio URL e il vecchio codice.
   (l'ID è calcolato dal numero di riga).
 - **Modifica**: riscrive solo i campi cambiati, così restano intatte eventuali formule
   nell'importo e l'orario nelle date già presenti.
-- **Limite delle pivot**: leggono `DB!B1:F2289`. Se un movimento finisce oltre, l'app lo salva
-  e avvisa; va esteso l'intervallo delle pivot sul foglio.
+- **Riepiloghi in Charts**: sono formule `SUMIFS` (categoria × mese, anno da `Charts!B2`),
+  non tabelle pivot. Le pivot di Google si esportano in xlsx in una forma che Excel rovina.
+- **Date senza orario**: app e `onEdit` scrivono solo il giorno. Orari che differiscono di
+  millisecondi rendevano l'xlsx illeggibile per Excel quando c'erano le pivot.
 - **Formattazione condizionale**: i colori verde/rosso rispetto ai target non compaiono
   nell'app (Apps Script non li restituisce). Usa "Apri il foglio originale nel browser".
 - **Tema scuro**: tabella e grafici sono invertiti dall'app; i colori chiari risultano più spenti.
@@ -164,5 +189,25 @@ il vecchio URL e il vecchio codice.
 | "Codice di accesso non configurato" | `setupAccessCode` mai eseguita su questo foglio | Eseguila dall'editor |
 | Le modifiche al codice non si vedono | Deployment non aggiornato | Gestisci deployment → Nuova versione |
 | Il guscio mostra ancora il vecchio URL | Cache di GitHub Pages / del telefono | Attendi 1–2 minuti, chiudi e riapri l'app |
-| Movimento salvato ma assente in Charts | Riga oltre l'intervallo delle pivot | Estendi l'intervallo dati delle due pivot |
+| Movimento salvato ma assente in Charts | Data di un anno diverso da `Charts!B2` | Correggi la data o l'anno in B2 |
+| Excel: "We found a problem with some content" | Date con orario + pivot (fogli vecchi) | Esegui `stripTimesFromDates` e `replacePivotsWithFormulas` |
+| `#ERROR!` (Formula parse error) in Charts | Formule scritte col separatore sbagliato | Riesegui `replacePivotsWithFormulas`: il log deve dire `separatore: ";"` con lingua Italia |
+| Charts tutto a zero a gennaio | Anno in `Charts!B2` non aggiornato | Scrivi l'anno giusto in B2 |
 | "Il foglio è cambiato nel frattempo" | Il foglio è stato modificato altrove dopo il caricamento | Tocca "Aggiorna" e riprova |
+
+---
+
+## Manutenzione (funzioni da eseguire dall'editor)
+
+Si lanciano da Apps Script: menu a tendina delle funzioni → nome → **Esegui**. Non serve
+ripubblicare il deployment. Entrambe si possono rieseguire senza danni.
+
+| Funzione | Cosa fa | Quando |
+|---|---|---|
+| `stripTimesFromDates` | Toglie l'orario da tutte le date di `DB!E`, lasciando il giorno | Se compaiono date con orario (es. inserite a mano con data e ora) |
+| `replacePivotsWithFormulas` | Sostituisce le pivot di Charts con formule nelle stesse celle, imposta l'anno in `Charts!B2`, sistema "Numero movimenti" e la formattazione condizionale | Una volta su un foglio che ha ancora le pivot |
+| `setupAccessCode` | Genera un nuovo codice di accesso per l'app | Primo setup di ogni foglio, o per cambiare codice |
+| `prepareNewYear` | Svuota i movimenti, porta i segnaposto e `Charts!B2` all'anno nel nome del file, genera un nuovo codice | Una volta, sulla copia per il nuovo anno |
+
+Prima di eseguirle su un foglio importante: File → Crea una copia, come backup.
+
